@@ -21,7 +21,7 @@ class TestProcessor(unittest.TestCase):
         
         assert response['status'] == 'healthy'
         assert 'numpy_version' in response
-        assert response['python_version'] == '3.9'
+        assert response['python_version'] == '3.12'
     
     def test_process_stats(self):
         """Test statistical processing"""

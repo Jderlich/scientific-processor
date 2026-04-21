@@ -5,10 +5,17 @@ import json
 import sys
 import boto3
 import numpy as np
-from typing import Dict, List, Union
 
-# AWS SDK v1 - S3 client
-s3_client = boto3.client('s3')
+
+# Lazily initialize S3 client so non-S3 operations do not block at import time.
+s3_client = None
+
+
+def get_s3_client():
+    global s3_client
+    if s3_client is None:
+        s3_client = boto3.client('s3')
+    return s3_client
 
 def lambda_handler(event, context):
     """
@@ -63,7 +70,7 @@ def lambda_handler(event, context):
     except Exception as e:
         return {'error': str(e)}
 
-def process_data(data: List[Union[int, float]], operation: str) -> Dict:
+def process_data(data: list[int | float], operation: str) -> dict:
     """Process numerical data using NumPy operations"""
     arr = np.array(data, dtype=float)
     
@@ -94,20 +101,22 @@ def process_data(data: List[Union[int, float]], operation: str) -> Dict:
     else:
         raise ValueError(f"Unsupported operation: {operation}")
 
-def list_s3_buckets() -> Dict:
+def list_s3_buckets() -> dict:
     """List S3 buckets (read-only)"""
     try:
-        response = s3_client.list_buckets()
+        client = get_s3_client()
+        response = client.list_buckets()
         buckets = [{'name': b['Name'], 'created': b['CreationDate'].isoformat()} 
                   for b in response['Buckets']]
         return {'buckets': buckets, 'count': len(buckets)}
     except Exception as e:
         return {'error': str(e)}
 
-def list_s3_objects(bucket: str, max_keys: int = 10) -> Dict:
+def list_s3_objects(bucket: str, max_keys: int = 10) -> dict:
     """List S3 objects in bucket (read-only)"""
     try:
-        response = s3_client.list_objects_v2(Bucket=bucket, MaxKeys=max_keys)
+        client = get_s3_client()
+        response = client.list_objects_v2(Bucket=bucket, MaxKeys=max_keys)
         objects = []
         if 'Contents' in response:
             objects = [{'key': obj['Key'], 'size': obj['Size'], 
@@ -117,10 +126,11 @@ def list_s3_objects(bucket: str, max_keys: int = 10) -> Dict:
     except Exception as e:
         return {'error': str(e)}
 
-def get_s3_object_info(bucket: str, key: str) -> Dict:
+def get_s3_object_info(bucket: str, key: str) -> dict:
     """Get S3 object metadata (read-only)"""
     try:
-        response = s3_client.head_object(Bucket=bucket, Key=key)
+        client = get_s3_client()
+        response = client.head_object(Bucket=bucket, Key=key)
         return {
             'bucket': bucket,
             'key': key,
